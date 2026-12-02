@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import typer
 
+from kb.commands.clip import clip_app
 from kb.commands.delete import delete_command, reset_command
 from kb.commands.giphy import giphy_command
 from kb.commands.ingest import ingest_command
@@ -26,6 +27,7 @@ app.command("reset")(reset_command)
 app.command("stats")(stats_command)
 app.command("giphy")(giphy_command)
 app.add_typer(tts_app, name="tts")
+app.add_typer(clip_app, name="clip")
 
 
 def main() -> None:

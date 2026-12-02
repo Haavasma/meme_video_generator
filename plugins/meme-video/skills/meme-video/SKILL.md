@@ -26,7 +26,7 @@ Ask concisely for:
 3. **Output directory** — optional. Default CWD or user-specified path.
 4. **Resolution** — optional. Default 1920x1080 @ 30fps (16:9 landscape).
 
-Do not ask for asset IDs — resolve via KB + Giphy.
+Do not ask for asset IDs — resolve via KB, YouTube clips (`kb clip`) and Giphy.
 
 ---
 
@@ -239,6 +239,33 @@ cd $PROJECT_ROOT/kb && uv run kb giphy --query "<phrase>" --limit 5 --json
 
 Returns `mp4_url`. Use directly as `<OffthreadVideo src={url}>` — no local copy needed. Requires `GIPHY_API_KEY` in `.env`.
 
+### Meme video clips (YouTube)
+
+Reaction clips ("wait, that's illegal", "visible confusion", "mission failed", coffin dance, "nice") make a video feel like a meme video, not a slideshow. Mix them in as 1.5-4s cutaways between template scenes: clip in, SFX/vine boom on the punchline, cut back. Runtime-only, like Giphy (needs `yt-dlp` + `ffmpeg` on PATH, no API key).
+
+```bash
+cd $PROJECT_ROOT/kb
+# 1. find short sources (filters out anything longer than --max-duration seconds)
+uv run kb clip search --query "wait that's illegal meme" --limit 5 --json
+# 2. find the punchline: word-level timings from YouTube captions
+uv run kb clip subs --ref <id> --json
+# 3. fetch a trimmed, Remotion-safe MP4 (H.264/AAC) + a timestamped contact sheet
+uv run kb clip fetch --ref <id> --start 8.9 --end 10.6 \
+  --out $PROJECT_ROOT/video/public/assets/clip_illegal.mp4 --sheet --json
+```
+
+Read the `--sheet` image to check the framing (and pick trim points when there are no captions; `kb clip sheet --clip <file>` makes one for any file). Then:
+
+```tsx
+<OffthreadVideo src={staticFile("assets/clip_illegal.mp4")} volume={0.9} />
+```
+
+- Prefer sources under ~15s and "original"/"green screen" uploads; compilations are long and mixed.
+- Read the captions before using a clip: many uploads are remixes with profanity. Keep work-channel videos clean.
+- Duck any voiceover or SFX bed while a clip's own audio plays, or pass `--mute`.
+- Keep clips short (2-4s); the source stays cached in `assets/.clip_cache/`, so re-trimming is free.
+- YouTube rate-limits captions (HTTP 429): wait a minute or fall back to `--sheet`.
+
 ### Web images
 
 Fetch any URL directly into assets:
@@ -339,7 +366,9 @@ Study this for patterns, then build something new.
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `kb query` returns 0 hits | KB empty or query too niche | Run ingest; broaden query |
-| `kb giphy` fails "API key not set" | Missing `.env` | Add `GIPHY_API_KEY` |
+| `kb giphy` fails "API key not set" | Missing `.env` | Add `GIPHY_API_KEY`, or use `kb clip` (no key) |
+| `kb clip` fails "yt-dlp not found" | Missing binary | `uv tool install yt-dlp`; ffmpeg from the OS |
+| `kb clip subs` HTTP 429 | YouTube caption rate limit | Wait, or pick trim points from `--sheet` |
 | `kb giphy` 429 | Rate limit | Fall back to KB template |
 | Remotion render fails | Bad TSX or missing asset | Check composition compiles; verify assets in `video/public/assets/` |
 | `staticFile` not found | Asset not staged | Copy from KB `local_path` into `video/public/assets/` |
@@ -348,7 +377,7 @@ Study this for patterns, then build something new.
 
 ## Do-not
 
-- Do **not** ingest Giphy into KB — runtime-only by design.
+- Do **not** ingest Giphy or YouTube clips into KB — runtime-only by design.
 - Do **not** hardcode absolute paths in TSX — always `staticFile("assets/...")` for local, URLs for remote.
 - Do **not** change resolution mid-composition.
 - Do **not** hand-write asset paths — use `kb query` output or stage manually.
