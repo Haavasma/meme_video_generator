@@ -99,7 +99,9 @@ class EdgeTtsSynthesizer:
             pitch=effective_pitch,
         )
 
-        if not cache_path.exists():
+        # A failed run (e.g. edge-tts raising mid-stream) can leave a 0-byte
+        # file behind; never treat that as a cache hit.
+        if not cache_path.exists() or cache_path.stat().st_size == 0:
             self._synthesize_to_cache(
                 text=text,
                 voice=effective_voice,
@@ -135,14 +137,21 @@ class EdgeTtsSynthesizer:
             await communicate.save(str(cache_path))
 
         try:
-            asyncio.run(_run())
-        except RuntimeError:
-            # Nested loop (e.g. in pytest-asyncio context) — fall back to a fresh loop.
-            loop = asyncio.new_event_loop()
             try:
-                loop.run_until_complete(_run())
-            finally:
-                loop.close()
+                asyncio.run(_run())
+            except RuntimeError as e:
+                if "event loop" not in str(e):
+                    raise
+                # Nested loop (e.g. in pytest-asyncio context) — fall back to a fresh loop.
+                loop = asyncio.new_event_loop()
+                try:
+                    loop.run_until_complete(_run())
+                finally:
+                    loop.close()
+        except Exception:
+            # Don't leave a partial/empty file that later reads as a cache hit.
+            cache_path.unlink(missing_ok=True)
+            raise
         # Edge-TTS sometimes returns a 0-byte file on transient failures without
         # raising. Treat empty output as a hard failure so callers don't silently
         # ship a broken mp3.

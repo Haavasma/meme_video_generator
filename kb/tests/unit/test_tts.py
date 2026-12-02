@@ -161,3 +161,24 @@ class TestEdgeTtsSynthesizer:
         synth = EdgeTtsSynthesizer(cache_dir=tmp_path / "cache")
         with pytest.raises(ValueError):
             synth.synthesize(text="", style="narrator", output_path=tmp_path / "a.mp3")
+
+
+@pytest.mark.unit
+def test_empty_cache_file_is_not_a_hit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 0-byte leftover from a failed run must be re-synthesized, not copied."""
+    synth = EdgeTtsSynthesizer(cache_dir=tmp_path / "cache")
+    calls: list[Path] = []
+
+    def fake(**kw: object) -> None:
+        p = kw["cache_path"]
+        assert isinstance(p, Path)
+        p.write_bytes(b"ID3audio")
+        calls.append(p)
+
+    monkeypatch.setattr(synth, "_synthesize_to_cache", fake)
+    # Poison the cache with an empty file at the exact key.
+    style = STYLE_PRESETS[DEFAULT_STYLE]
+    key_path = synth._cache_path(text="hi", voice=style.voice, rate=style.rate, pitch=style.pitch)
+    key_path.write_bytes(b"")
+    out = synth.synthesize(text="hi", style=DEFAULT_STYLE, output_path=tmp_path / "o.mp3")
+    assert calls and out.read_bytes() == b"ID3audio"

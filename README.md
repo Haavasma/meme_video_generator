@@ -25,7 +25,7 @@ Use with `/meme-video` from any project.
 | Directory | What |
 |-----------|------|
 | `video/` | Remotion project — primitives library, composition scaffold, render pipeline |
-| `kb/` | Python CLI (ChromaDB + sentence-transformers) — sound effects, meme templates, TTS voiceover |
+| `kb/` | Python CLI (ChromaDB + sentence-transformers) — sound effects, meme templates, TTS voiceover, YouTube meme clips (`kb clip`) |
 | `plugins/meme-video/` | Claude Code skill definition |
 | `video/src/compositions/example-observability/` | Reference 8-scene composition |
 
@@ -41,7 +41,8 @@ make bootstrap
 
 - Python 3.11+
 - Node 20+
-- `ffmpeg` on PATH (Remotion render)
+- `ffmpeg` on PATH (Remotion render, `kb clip`)
+- [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) on PATH for meme video clips (`uv tool install yt-dlp`)
 - [`uv`](https://docs.astral.sh/uv/)
 
 ## Environment
